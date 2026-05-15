@@ -36,6 +36,7 @@ La transición `active → overdue` es **derivada en lectura**, no persiste en B
 ## Bonos implementados
 
 - **B1 — Cola FIFO de reservas (+8%)**: entidad `Reservation`, endpoints `POST/GET/DELETE /reservations`, reglas R-B1.1 a R-B1.4.
+- **B2 — Refresh tokens stateful (+5%)**: entidad `RefreshToken`, `POST /auth/refresh` y `POST /auth/logout`. Login/register devuelven `{ accessToken, refreshToken, user }`.
 
 ## Endpoints disponibles
 
@@ -45,6 +46,8 @@ La transición `active → overdue` es **derivada en lectura**, no persiste en B
 | POST | `/api/auth/register` | Crea usuario con rol `member` |
 | POST | `/api/auth/login` | Inicia sesión, devuelve `accessToken` |
 | GET | `/api/auth/me` | Perfil del usuario autenticado |
+| POST | `/api/auth/refresh` | Nuevo accessToken con refreshToken válido (B2) |
+| POST | `/api/auth/logout` | Revocar refreshToken (B2) |
 
 ### Items (autenticado)
 | Método | Ruta | Roles | Descripción |
