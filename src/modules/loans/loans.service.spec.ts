@@ -2,15 +2,12 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { In } from 'typeorm';
 import { LoansService } from './loans.service';
 import { Loan } from './entities/loan.entity';
 import { LoanStatus } from './enums/loan-status.enum';
 import { Item } from '../items/entities/item.entity';
 import { Reservation } from '../reservations/entities/reservation.entity';
 import { UsersService } from '../users/users.service';
-import { UserRole } from '../users/enums/user-role.enum';
-import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 
 const mockLoanRepo = () => ({
   findOne: jest.fn(),
@@ -47,12 +44,6 @@ const mockConfigService = () => ({
     return key in map ? map[key] : defaultVal;
   }),
 });
-
-const adminActor: AuthenticatedUser = {
-  id: 'admin-id',
-  email: 'admin@lib.com',
-  role: UserRole.ADMIN,
-};
 
 describe('LoansService', () => {
   let service: LoansService;

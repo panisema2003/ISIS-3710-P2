@@ -40,9 +40,7 @@ export class AuthService {
     private readonly refreshTokenRepository: Repository<RefreshToken>,
   ) {}
 
-  async register(
-    dto: RegisterDto,
-  ): Promise<AuthTokens & { user: User }> {
+  async register(dto: RegisterDto): Promise<AuthTokens & { user: User }> {
     const existing = await this.usersService.findByEmail(dto.email);
     if (existing) {
       throw new ConflictException('Ya existe un usuario con ese correo electrónico');

@@ -15,10 +15,7 @@ import { LoansService } from './loans.service';
 import { CreateLoanDto } from './dto/create-loan.dto';
 import { FindLoansDto } from './dto/find-loans.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
-import {
-  AuthenticatedUser,
-  CurrentUser,
-} from '../../common/decorators/current-user.decorator';
+import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { UserRole } from '../users/enums/user-role.enum';
 import { Loan } from './entities/loan.entity';
 
@@ -39,10 +36,7 @@ export class LoansController {
   @Get()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Listar préstamos (member ve solo los suyos)' })
-  findAll(
-    @Query() dto: FindLoansDto,
-    @CurrentUser() actor: AuthenticatedUser,
-  ): Promise<Loan[]> {
+  findAll(@Query() dto: FindLoansDto, @CurrentUser() actor: AuthenticatedUser): Promise<Loan[]> {
     return this.loansService.findAll(dto, actor);
   }
 

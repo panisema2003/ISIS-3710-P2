@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Reservation } from './entities/reservation.entity';
 import { CreateReservationDto } from './dto/create-reservation.dto';
 import { FindReservationsDto } from './dto/find-reservations.dto';
@@ -15,8 +15,6 @@ import { Loan } from '../loans/entities/loan.entity';
 import { LoanStatus } from '../loans/enums/loan-status.enum';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { UserRole } from '../users/enums/user-role.enum';
-
-const RESERVATION_WINDOW_HOURS = 48;
 
 @Injectable()
 export class ReservationsService {
@@ -29,10 +27,7 @@ export class ReservationsService {
     private readonly loansRepository: Repository<Loan>,
   ) {}
 
-  async create(
-    dto: CreateReservationDto,
-    actor: AuthenticatedUser,
-  ): Promise<Reservation> {
+  async create(dto: CreateReservationDto, actor: AuthenticatedUser): Promise<Reservation> {
     await this.assertItemExists(dto.itemId);
     await this.assertItemIsLoaned(dto.itemId);
     await this.assertNoPendingReservation(dto.itemId, actor.id);
@@ -45,13 +40,8 @@ export class ReservationsService {
     return this.reservationsRepository.save(reservation);
   }
 
-  async findAll(
-    dto: FindReservationsDto,
-    actor: AuthenticatedUser,
-  ): Promise<Reservation[]> {
-    const qb = this.reservationsRepository
-      .createQueryBuilder('r')
-      .orderBy('r.createdAt', 'ASC');
+  async findAll(dto: FindReservationsDto, actor: AuthenticatedUser): Promise<Reservation[]> {
+    const qb = this.reservationsRepository.createQueryBuilder('r').orderBy('r.createdAt', 'ASC');
 
     if (actor.role === UserRole.MEMBER) {
       qb.andWhere('r.userId = :actorId', { actorId: actor.id });
@@ -113,10 +103,7 @@ export class ReservationsService {
     }
   }
 
-  private async assertNoPendingReservation(
-    itemId: string,
-    userId: string,
-  ): Promise<void> {
+  private async assertNoPendingReservation(itemId: string, userId: string): Promise<void> {
     const now = new Date();
 
     const existing = await this.reservationsRepository
@@ -124,16 +111,13 @@ export class ReservationsService {
       .where('r.itemId = :itemId', { itemId })
       .andWhere('r.userId = :userId', { userId })
       .andWhere('r.cancelledAt IS NULL')
-      .andWhere(
-        '(r.fulfilledAt IS NULL OR (r.fulfilledAt IS NOT NULL AND r.expiresAt > :now))',
-        { now },
-      )
+      .andWhere('(r.fulfilledAt IS NULL OR (r.fulfilledAt IS NOT NULL AND r.expiresAt > :now))', {
+        now,
+      })
       .getOne();
 
     if (existing) {
-      throw new ConflictException(
-        'Ya tienes una reserva activa para este item',
-      );
+      throw new ConflictException('Ya tienes una reserva activa para este item');
     }
   }
 }

@@ -60,9 +60,7 @@ export class LoansService {
   }
 
   async findAll(dto: FindLoansDto, actor: AuthenticatedUser): Promise<Loan[]> {
-    const qb = this.loansRepository
-      .createQueryBuilder('loan')
-      .orderBy('loan.createdAt', 'DESC');
+    const qb = this.loansRepository.createQueryBuilder('loan').orderBy('loan.createdAt', 'DESC');
 
     if (actor.role === UserRole.MEMBER) {
       qb.andWhere('loan.userId = :actorId', { actorId: actor.id });
@@ -110,9 +108,7 @@ export class LoansService {
     const loan = await this.assertLoanExists(id);
 
     if ((TERMINAL_STATUSES as readonly LoanStatus[]).includes(loan.status)) {
-      throw new BadRequestException(
-        `No se puede devolver un préstamo en estado "${loan.status}"`,
-      );
+      throw new BadRequestException(`No se puede devolver un préstamo en estado "${loan.status}"`);
     }
 
     const returnedAt = new Date();
@@ -160,9 +156,7 @@ export class LoansService {
     const diffDays = (dueAt.getTime() - loanedAt.getTime()) / MS_PER_DAY;
 
     if (diffDays > maxLoanDays) {
-      throw new BadRequestException(
-        `La ventana máxima de préstamo es de ${maxLoanDays} días`,
-      );
+      throw new BadRequestException(`La ventana máxima de préstamo es de ${maxLoanDays} días`);
     }
   }
 
@@ -188,27 +182,21 @@ export class LoansService {
     });
 
     if (activeLoan) {
-      throw new ConflictException(
-        `El item ya está prestado (préstamo activo: ${activeLoan.id})`,
-      );
+      throw new ConflictException(`El item ya está prestado (préstamo activo: ${activeLoan.id})`);
     }
   }
 
   // R-B1.4: si hay cola activa, solo el primero puede tomar el item
-  private async assertReservationQueueAllows(
-    itemId: string,
-    userId: string,
-  ): Promise<void> {
+  private async assertReservationQueueAllows(itemId: string, userId: string): Promise<void> {
     const now = new Date();
 
     const firstInQueue = await this.reservationsRepository
       .createQueryBuilder('r')
       .where('r.itemId = :itemId', { itemId })
       .andWhere('r.cancelledAt IS NULL')
-      .andWhere(
-        '(r.fulfilledAt IS NULL OR (r.fulfilledAt IS NOT NULL AND r.expiresAt > :now))',
-        { now },
-      )
+      .andWhere('(r.fulfilledAt IS NULL OR (r.fulfilledAt IS NOT NULL AND r.expiresAt > :now))', {
+        now,
+      })
       .orderBy('r.createdAt', 'ASC')
       .getOne();
 
@@ -233,9 +221,7 @@ export class LoansService {
     });
 
     if (activeCount >= maxActive) {
-      throw new ConflictException(
-        `El usuario ya tiene ${maxActive} préstamos activos simultáneos`,
-      );
+      throw new ConflictException(`El usuario ya tiene ${maxActive} préstamos activos simultáneos`);
     }
   }
 

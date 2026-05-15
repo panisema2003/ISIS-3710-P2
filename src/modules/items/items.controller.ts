@@ -11,11 +11,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiOperation,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ItemsService, ItemWithAvailability } from './items.service';
 import { CreateItemDto } from './dto/create-item.dto';
 import { UpdateItemDto } from './dto/update-item.dto';
@@ -48,9 +44,7 @@ export class ItemsController {
   @Get(':id')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Detalle de item con disponibilidad' })
-  findById(
-    @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<ItemWithAvailability> {
+  findById(@Param('id', ParseUUIDPipe) id: string): Promise<ItemWithAvailability> {
     return this.itemsService.findById(id);
   }
 
@@ -58,10 +52,7 @@ export class ItemsController {
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.ADMIN, UserRole.LIBRARIAN)
   @ApiOperation({ summary: 'Actualizar title o type (admin/librarian)' })
-  update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateItemDto,
-  ): Promise<Item> {
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateItemDto): Promise<Item> {
     return this.itemsService.update(id, dto);
   }
 
