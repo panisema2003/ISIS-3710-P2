@@ -1,0 +1,11 @@
+node_modules
+dist
+.env
+.env.local
+!.env.example
+coverage
+.git
+.gitignore
+*.spec.ts
+test/
+nicolas/

@@ -37,6 +37,7 @@ La transición `active → overdue` es **derivada en lectura**, no persiste en B
 
 - **B1 — Cola FIFO de reservas (+8%)**: entidad `Reservation`, endpoints `POST/GET/DELETE /reservations`, reglas R-B1.1 a R-B1.4.
 - **B2 — Refresh tokens stateful (+5%)**: entidad `RefreshToken`, `POST /auth/refresh` y `POST /auth/logout`. Login/register devuelven `{ accessToken, refreshToken, user }`.
+- **B3 — GitHub Actions CI (+4% + 1% docker)**: `.github/workflows/ci.yml` con Postgres efímero, lint, test y `docker build`. `Dockerfile` multi-stage Node 20 Alpine.
 
 ## Endpoints disponibles
 
