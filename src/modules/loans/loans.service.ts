@@ -13,11 +13,13 @@ import { LoanStatus, TERMINAL_STATUSES } from './enums/loan-status.enum';
 import { CreateLoanDto } from './dto/create-loan.dto';
 import { FindLoansDto } from './dto/find-loans.dto';
 import { Item } from '../items/entities/item.entity';
+import { Reservation } from '../reservations/entities/reservation.entity';
 import { UsersService } from '../users/users.service';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { UserRole } from '../users/enums/user-role.enum';
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
+const RESERVATION_WINDOW_MS = 48 * 60 * 60 * 1000;
 
 @Injectable()
 export class LoansService {
@@ -26,6 +28,8 @@ export class LoansService {
     private readonly loansRepository: Repository<Loan>,
     @InjectRepository(Item)
     private readonly itemsRepository: Repository<Item>,
+    @InjectRepository(Reservation)
+    private readonly reservationsRepository: Repository<Reservation>,
     private readonly usersService: UsersService,
     private readonly configService: ConfigService,
   ) {}
@@ -39,6 +43,8 @@ export class LoansService {
     await this.assertUserExists(dto.userId);
     await this.assertItemExists(dto.itemId);
     await this.assertItemAvailable(dto.itemId);
+    // R-B1.4: si hay cola de reservas, solo el primero puede tomar el item
+    await this.assertReservationQueueAllows(dto.itemId, dto.userId);
     await this.assertUserUnderLoanLimit(dto.userId);
 
     const loan = this.loansRepository.create({
@@ -120,7 +126,12 @@ export class LoansService {
     loan.fineAmount = daysOverdue * dailyFineRate;
     loan.status = LoanStatus.RETURNED;
 
-    return this.loansRepository.save(loan);
+    const saved = await this.loansRepository.save(loan);
+
+    // R-B1.2: notificar al primero de la cola de reservas
+    await this.notifyNextReservation(loan.itemId);
+
+    return saved;
   }
 
   async markLost(id: string): Promise<Loan> {
@@ -135,6 +146,8 @@ export class LoansService {
     loan.status = LoanStatus.LOST;
     return this.loansRepository.save(loan);
   }
+
+  // ── Métodos privados de invariantes ─────────────────────────────────────
 
   private assertValidDates(loanedAt: Date, dueAt: Date): void {
     if (dueAt <= loanedAt) {
@@ -181,6 +194,34 @@ export class LoansService {
     }
   }
 
+  // R-B1.4: si hay cola activa, solo el primero puede tomar el item
+  private async assertReservationQueueAllows(
+    itemId: string,
+    userId: string,
+  ): Promise<void> {
+    const now = new Date();
+
+    const firstInQueue = await this.reservationsRepository
+      .createQueryBuilder('r')
+      .where('r.itemId = :itemId', { itemId })
+      .andWhere('r.cancelledAt IS NULL')
+      .andWhere(
+        '(r.fulfilledAt IS NULL OR (r.fulfilledAt IS NOT NULL AND r.expiresAt > :now))',
+        { now },
+      )
+      .orderBy('r.createdAt', 'ASC')
+      .getOne();
+
+    if (!firstInQueue) return;
+
+    if (firstInQueue.userId !== userId) {
+      throw new ForbiddenException(
+        `El item tiene una cola de reservas activa. ` +
+          `Solo el primer usuario en espera puede tomarlo en este momento.`,
+      );
+    }
+  }
+
   private async assertUserUnderLoanLimit(userId: string): Promise<void> {
     const maxActive = this.configService.get<number>('loans.maxActivePerUser', 3);
 
@@ -196,6 +237,24 @@ export class LoansService {
         `El usuario ya tiene ${maxActive} préstamos activos simultáneos`,
       );
     }
+  }
+
+  // R-B1.2: al devolver, notificar al primero pendiente de la cola
+  private async notifyNextReservation(itemId: string): Promise<void> {
+    const nextReservation = await this.reservationsRepository
+      .createQueryBuilder('r')
+      .where('r.itemId = :itemId', { itemId })
+      .andWhere('r.cancelledAt IS NULL')
+      .andWhere('r.fulfilledAt IS NULL')
+      .orderBy('r.createdAt', 'ASC')
+      .getOne();
+
+    if (!nextReservation) return;
+
+    const now = new Date();
+    nextReservation.fulfilledAt = now;
+    nextReservation.expiresAt = new Date(now.getTime() + RESERVATION_WINDOW_MS);
+    await this.reservationsRepository.save(nextReservation);
   }
 
   private async assertLoanExists(id: string): Promise<Loan> {

@@ -7,6 +7,7 @@ import { LoansService } from './loans.service';
 import { Loan } from './entities/loan.entity';
 import { LoanStatus } from './enums/loan-status.enum';
 import { Item } from '../items/entities/item.entity';
+import { Reservation } from '../reservations/entities/reservation.entity';
 import { UsersService } from '../users/users.service';
 import { UserRole } from '../users/enums/user-role.enum';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
@@ -20,6 +21,16 @@ const mockLoanRepo = () => ({
 
 const mockItemRepo = () => ({
   findOne: jest.fn(),
+});
+
+const mockReservationRepo = () => ({
+  createQueryBuilder: jest.fn().mockReturnValue({
+    where: jest.fn().mockReturnThis(),
+    andWhere: jest.fn().mockReturnThis(),
+    orderBy: jest.fn().mockReturnThis(),
+    getOne: jest.fn().mockResolvedValue(null),
+  }),
+  save: jest.fn(),
 });
 
 const mockUsersService = () => ({
@@ -48,6 +59,7 @@ describe('LoansService', () => {
   let loanRepo: ReturnType<typeof mockLoanRepo>;
   let itemRepo: ReturnType<typeof mockItemRepo>;
   let usersService: ReturnType<typeof mockUsersService>;
+  // reservationRepo mock needed by LoansService constructor (B1)
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -55,6 +67,7 @@ describe('LoansService', () => {
         LoansService,
         { provide: getRepositoryToken(Loan), useFactory: mockLoanRepo },
         { provide: getRepositoryToken(Item), useFactory: mockItemRepo },
+        { provide: getRepositoryToken(Reservation), useFactory: mockReservationRepo },
         { provide: UsersService, useFactory: mockUsersService },
         { provide: ConfigService, useFactory: mockConfigService },
       ],

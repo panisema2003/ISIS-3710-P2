@@ -35,7 +35,7 @@ La transición `active → overdue` es **derivada en lectura**, no persiste en B
 
 ## Bonos implementados
 
-Ningún bono implementado aún (pendiente instrucción del evaluador).
+- **B1 — Cola FIFO de reservas (+8%)**: entidad `Reservation`, endpoints `POST/GET/DELETE /reservations`, reglas R-B1.1 a R-B1.4.
 
 ## Endpoints disponibles
 
@@ -63,6 +63,13 @@ Ningún bono implementado aún (pendiente instrucción del evaluador).
 | GET | `/api/loans/:id` | todos | Detalle (member solo si es suyo) |
 | PATCH | `/api/loans/:id/return` | admin, librarian | Devolver y calcular multa |
 | PATCH | `/api/loans/:id/mark-lost` | admin, librarian | Marcar como perdido |
+
+### Reservations — Bono B1 (autenticado)
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/api/reservations` | Crear reserva (falla si item disponible) |
+| GET | `/api/reservations` | Listar (member ve solo las suyas) |
+| DELETE | `/api/reservations/:id` | Cancelar reserva propia |
 
 ## Tests
 
