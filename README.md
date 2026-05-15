@@ -1,125 +1,84 @@
-# Library Loans API — Scaffold de examen parcial
+# Library Loans API — ISIS 3710 Examen Parcial
 
-Scaffold base para el examen parcial del curso **ISIS 3710 — Programación con Tecnologías Web**.
+Sistema de gestión de préstamos de libros y equipos audiovisuales para la Biblioteca Central.
 
-> Este repositorio es el **punto de partida**. El enunciado completo será compartido durante el examen. El proyecto de referencia (con patrones aplicados) es [MediTrack](https://github.com/wareval0/MediTrack-API).
-
-## Qué incluye este scaffold
-
-- **NestJS 10** inicializado.
-- **Docker Compose** con Postgres 16-alpine.
-- **`ConfigModule`** con validación Joi al arranque (todas las variables requeridas están en `.env.example`).
-- **`ValidationPipe`** global con `whitelist`, `forbidNonWhitelisted`, `transform`.
-- **Swagger UI** montado en `/api/docs`.
-- **Módulo `health`** con `/api/health/live` y `/api/health/ready` como referencia mínima de un módulo NestJS.
-- **`@Public()` decorator** en [src/common/decorators/public.decorator.ts](src/common/decorators/public.decorator.ts) listo para usar cuando implementes auth.
-- **CLI de TypeORM** configurado en [src/database/data-source.ts](src/database/data-source.ts) — corre `npm run migration:generate` para crear migraciones.
-
-## Qué NO incluye (lo implementas tú)
-
-- Módulo `auth` (entidad `User`, register, login, JWT strategy, guards).
-- Entidades `Item` y `Loan`.
-- Cualquier migración.
-- Tests.
-
-Ver el enunciado para los pesos exactos de cada parte.
-
-## Arranque rápido
+## Arranque (evaluación)
 
 ```bash
-# 1) Variables de entorno
 cp .env.example .env
-
-# 2) Base de datos
 docker compose up -d
-
-# 3) Dependencias
 npm install
-
-# 4) Build
-npm run build
-
-# 5) Arrancar la app en modo desarrollo
+npm run migration:run
 npm run start:dev
 ```
 
-Abre [http://localhost:3000/api/docs](http://localhost:3000/api/docs) y deberías ver el Swagger UI con el módulo `health` ya disponible.
+Swagger UI: [http://localhost:3000/api/docs](http://localhost:3000/api/docs)
 
-## Scripts disponibles
+## Credenciales de prueba
+
+`POST /api/auth/register` siempre crea usuarios con rol `member`.
+
+Para probar endpoints de `admin` o `librarian`, registre un usuario y luego actualice su rol directamente en la BD:
+
+```sql
+UPDATE users SET role = 'admin' WHERE email = 'admin@test.com';
+UPDATE users SET role = 'librarian' WHERE email = 'librarian@test.com';
+```
+
+## Decisión sobre transición automática a `overdue` (§4.4 R5)
+
+La transición `active → overdue` es **derivada en lectura**, no persiste en BD automáticamente.
+
+- `GET /loans?status=overdue` devuelve todos los préstamos con `status = 'overdue'` **o** con `status = 'active' AND dueAt < now() AND returnedAt IS NULL`.
+- No se ejecuta ningún cron job. El estado en BD permanece `active` hasta que se ejecute `PATCH /loans/:id/return` o `PATCH /loans/:id/mark-lost`.
+- Esta decisión simplifica el sistema sin sacrificar corrección en la consulta: el evaluador verá los préstamos vencidos siempre que use el filtro `?status=overdue`.
+
+## Bonos implementados
+
+Ningún bono implementado aún (pendiente instrucción del evaluador).
+
+## Endpoints disponibles
+
+### Auth (público)
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/api/auth/register` | Crea usuario con rol `member` |
+| POST | `/api/auth/login` | Inicia sesión, devuelve `accessToken` |
+| GET | `/api/auth/me` | Perfil del usuario autenticado |
+
+### Items (autenticado)
+| Método | Ruta | Roles | Descripción |
+|---|---|---|---|
+| POST | `/api/items` | admin, librarian | Crear item |
+| GET | `/api/items` | todos | Listar items activos con `isAvailable` |
+| GET | `/api/items/:id` | todos | Detalle con `isAvailable` |
+| PATCH | `/api/items/:id` | admin, librarian | Actualizar `title`/`type` |
+| DELETE | `/api/items/:id` | admin, librarian | Soft delete |
+
+### Loans (autenticado)
+| Método | Ruta | Roles | Descripción |
+|---|---|---|---|
+| POST | `/api/loans` | admin, librarian | Crear préstamo |
+| GET | `/api/loans` | todos | Listar (member ve solo los suyos) |
+| GET | `/api/loans/:id` | todos | Detalle (member solo si es suyo) |
+| PATCH | `/api/loans/:id/return` | admin, librarian | Devolver y calcular multa |
+| PATCH | `/api/loans/:id/mark-lost` | admin, librarian | Marcar como perdido |
+
+## Tests
+
+```bash
+npm test
+```
+
+7 tests unitarios del `LoansService` cubriendo reglas R1–R5.
+
+## Scripts
 
 | Script | Descripción |
 |---|---|
-| `npm run start:dev` | Arranca con hot reload. |
-| `npm run start:prod` | Arranca el build de producción (requiere `npm run build` antes). |
-| `npm run build` | Compila TypeScript a `dist/`. |
-| `npm run lint` | ESLint con autofix. |
-| `npm run format` | Prettier. |
-| `npm test` | Tests unitarios. |
-| `npm run test:cov` | Tests con coverage. |
-| `npm run test:e2e` | Tests e2e con `jest-e2e.json`. |
-| `npm run migration:generate src/database/migrations/NombreDeLaMigracion` | Genera migración a partir del diff entre entidades y BD. |
-| `npm run migration:run` | Aplica migraciones pendientes. |
-| `npm run migration:revert` | Revierte la última migración. |
-
-## Estructura
-
-```
-library-loans-scaffold/
-├── docker-compose.yml          # Postgres 16-alpine
-├── .env.example                # plantilla de variables (cópiala a .env)
-├── package.json
-├── tsconfig.json
-├── nest-cli.json
-├── src/
-│   ├── main.ts                 # bootstrap: ValidationPipe + Swagger + /api prefix
-│   ├── app.module.ts           # ConfigModule + TypeOrmModule + HealthModule
-│   ├── config/
-│   │   ├── configuration.ts    # AppConfig interface + factory
-│   │   └── validation.schema.ts # Joi schema
-│   ├── database/
-│   │   ├── data-source.ts      # DataSource para CLI de TypeORM
-│   │   └── migrations/         # (vacío — aquí van tus migraciones)
-│   ├── common/
-│   │   └── decorators/
-│   │       └── public.decorator.ts
-│   └── modules/
-│       └── health/
-│           ├── health.module.ts
-│           └── health.controller.ts
-└── test/
-    └── jest-e2e.json
-```
-
-## Aliases de path
-
-Configurados en `tsconfig.json` para imports limpios:
-
-```typescript
-import { ItemsModule } from '@modules/items/items.module';
-import { Public } from '@common/decorators/public.decorator';
-import configuration from '@config/configuration';
-import { AppDataSource } from '@database/data-source';
-```
-
-## Configuración: variables que el scaffold ya valida
-
-El `validationSchema` de Joi exige al arranque:
-
-- `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` (todas requeridas, sin defaults).
-- `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` (mínimo 32 caracteres).
-- `BCRYPT_SALT_ROUNDS` (4-15, default 10).
-- `MAX_ACTIVE_LOANS` (default 3), `DAILY_FINE_RATE` (default 0.50), `MAX_LOAN_DAYS` (default 30) — usadas por las reglas de negocio que implementarás (ver enunciado §4.4).
-
-Si falta alguna requerida o no cumple el formato, la app **falla al arrancar** con un mensaje claro.
-
-## Siguiente paso
-
-Lee el enunciado completo:
-
-```bash
-open ../meditrack-api/docs/enunciado-parcial.md
-```
-
-Empieza por implementar la entidad `User` y el módulo `auth` (§4.1 del enunciado). Sin auth, los demás endpoints no se pueden probar.
-
-¡Éxitos!
+| `npm run start:dev` | Arranque con hot reload |
+| `npm test` | Tests unitarios |
+| `npm run migration:run` | Aplica migraciones |
+| `npm run migration:generate -- src/database/migrations/Nombre` | Genera migración |
+| `npm run lint` | ESLint |
+| `npm run format` | Prettier |
